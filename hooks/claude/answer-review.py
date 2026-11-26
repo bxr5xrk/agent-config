@@ -25,11 +25,12 @@ REWRITE_BEFORE_TOOL = ("The developer has not seen the message you wrote before 
                        "Start your next text message with that message rewritten in full, applying this reviewer feedback. "
                        "Apply every DELETE fully: the deleted content must not come back in any wording. Do not mention the review or the draft.\n\n")
 REWRITE_BEFORE_ASK = ("The developer cannot see the message you wrote before this question: it is hidden for review. "
-                      "Write that message again in full as a visible text block (thinking is never shown), applying this reviewer feedback, then ask the same question again in the same reply. "
+                      "Reply now with only that message rewritten in full as visible text, applying this reviewer feedback, and call no tool in this reply; you will ask the question right after it. "
                       "Apply every DELETE fully: the deleted content must not come back in any wording. Do not mention the review or the draft.\n\n")
-REWRITE_MISSING = ("The developer still sees no text before this question: your rewritten message was not output as visible text, and text inside thinking is never shown. "
-                   "Output the rewritten message as a text block first, then ask the same question again in the same reply. "
+REWRITE_MISSING = ("The developer still sees no text before this question: text inside thinking is never shown. "
+                   "Reply now with only the rewritten message as visible text and call no tool in this reply; you will ask the question right after it. "
                    "Apply every DELETE fully: the deleted content must not come back in any wording. Do not mention the review or the draft.\n\n")
+ASK_NOW = "The developer has now seen your message. Ask the question you were about to ask with AskUserQuestion now, with no text before it."
 REWRITE_BEFORE_PROMPT = ("The developer never saw your last message: it was hidden for review and the turn ended before the rewrite. "
                          "Start your reply with that message rewritten in full, applying this reviewer feedback, then answer the new prompt. "
                          "Apply every DELETE fully: the deleted content must not come back in any wording. Do not mention the review or the draft.\n\n")
@@ -150,7 +151,9 @@ def banned_phrases(text):
 def on_display(payload, state_file, state):
     text = payload.get("delta") or ""
     if state:
-        if state["phase"] == "rewriting":
+        if state["phase"] == "rewriting" and state.get("ask"):
+            state_file.write_text(json.dumps({"phase": "ask"}))
+        elif state["phase"] == "rewriting":
             state_file.unlink()
         return
     if payload.get("index") != 0 or not payload.get("final"):
@@ -182,6 +185,7 @@ def ask_rewrite(event, state_file, state, intro):
 def deny_question(state_file, state, intro):
     state["retried"] = state["phase"] == "rewriting"
     state["phase"] = "rewriting"
+    state["ask"] = True
     state_file.write_text(json.dumps(state))
     sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                         "permissionDecisionReason": checks(state) + intro + state["feedback"]}},
@@ -200,6 +204,8 @@ def main():
         if state and payload.get("tool_name") == "AskUserQuestion":
             if state["phase"] == "pending":
                 deny_question(state_file, state, REWRITE_BEFORE_ASK)
+            elif state["phase"] == "ask":
+                state_file.unlink()
             elif not state.get("retried"):
                 deny_question(state_file, state, REWRITE_MISSING)
     elif event == "UserPromptSubmit":
@@ -211,6 +217,8 @@ def main():
         ask_rewrite(event, state_file, state, REWRITE_FINAL if event == "Stop" else REWRITE_BEFORE_TOOL)
     elif state and event == "Stop":
         state_file.unlink()
+        if state["phase"] == "ask":
+            sys.stdout.write(json.dumps({"hookSpecificOutput": {"hookEventName": "Stop", "additionalContext": ASK_NOW}}))
     return 0
 
 
