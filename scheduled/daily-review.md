@@ -1,8 +1,31 @@
 # Weekly review
 
 Analyze the 7 complete calendar days before the run date in `Europe/Warsaw`
-across Claude Code sessions in `/Users/berserk/.claude/projects/*/*.jsonl`.
-Skip `subagents/` folders and project folders whose name contains `private-tmp`.
+across work Claude Code sessions. Operate read-only; write only temporary
+extraction scripts and data in the run's scratchpad.
+
+## Sources
+
+- Root transcripts: `/Users/berserk/.claude-work/projects/*/*.jsonl`. Do not
+  read `/Users/berserk/.claude/projects`; it holds personal sessions.
+- Subagents: `/Users/berserk/.claude-work/projects/*/<session-id>/subagents/*.jsonl`.
+  Attribute each to its parent root task, never count it as a root task, and
+  review it for delegation quality: missing brief context, duplicated work,
+  wrong or unverified conclusions the parent accepted, wasted runs.
+- Desktop lineage: `/Users/berserk/.claude-work-desktop/claude-code-sessions/*/*/local_*.json`.
+  Join `cliSessionId` and `priorCliSessionIds` into one session. A session with
+  `spawnedFrom` is a side session or side chat (`sideSession`, `btw`,
+  `userFork`); count it as its own root task only for user turns after the fork
+  point (`forkedAtMessageUuid` when present), linked to its parent.
+- `/Users/berserk/.claude-work/answer-shape.log`: non-`passed` lines in the week
+  are corroborating evidence, not root tasks.
+- Exclude project folders whose name contains `private-tmp`, compaction
+  summaries (`This session is being continued`), and runs of this review.
+
+A week holds about 1000 transcript files. First extract, with a script, every
+user-authored turn with its timestamp, root task, and the preceding assistant
+reply; then review the extract in parallel read-only subagents and merge the
+counts. Never load whole transcripts into the main context.
 
 ## Review
 
@@ -29,8 +52,11 @@ corroborating instances in the preceding 14 days, or is an explicit scoped
 
 ## Propose
 
-Propose at most three review-only changes to the canonical files in
-`/Users/berserk/Work/agent-config`. Each proposal must address a repeated,
+Propose at most three review-only changes to the files that drive work
+sessions: `/Users/berserk/Work/agent-config`, `/Users/berserk/.claude-work/CLAUDE.md`,
+`/Users/berserk/.claude-work/hooks/`, `/Users/berserk/.claude-work/skills/`, and
+`/Users/berserk/.cursor/rules/*.mdc`. Target the canonical file behind a link,
+and obey each target's own placement rules. Each proposal must address a repeated,
 high-impact problem or material risk. Never edit configs, skills, agents, hooks,
 system prompts, or `AGENTS.md` automatically.
 
